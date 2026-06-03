@@ -1,0 +1,13 @@
+{
+  "name":"@cpm/db",
+  "version":"0.1.0",
+  "private":true,
+  "scripts":{
+    "db:generate":"prisma generate",
+    "db:migrate":"prisma migrate dev --name init",
+    "db:seed":"tsx prisma/seed.ts"
+  },
+  "dependencies":{"@prisma/client":"^5.22.0","bcryptjs":"^2.4.3"},
+  "devDependencies":{"prisma":"^5.22.0","tsx":"^4.19.2"},
+  "prisma":{"seed":"tsx prisma/seed.ts"}
+}

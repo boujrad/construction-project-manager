@@ -1,0 +1,268 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+model Tenant {
+  id String @id @default(uuid())
+  name String @unique
+  slug String @unique
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userRoles UserTenantRole[]
+  projects Project[]
+  stakeholders Stakeholder[]
+  tradePackages TradePackage[]
+  tasks Task[]
+  documents Document[]
+  reservations Reservation[]
+  nonConformities NonConformity[]
+  inspections Inspection[]
+  meetings Meeting[]
+  contracts Contract[]
+  invoices Invoice[]
+  payments Payment[]
+  budgets Budget[]
+  notifications Notification[]
+}
+
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  name String
+  passwordHash String
+  phone String?
+  language String @default("fr")
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenantRoles UserTenantRole[]
+  notifications Notification[]
+  preferences UserNotificationPreference?
+}
+
+model Role {
+  id String @id @default(uuid())
+  slug RoleType @unique
+  name String
+  description String?
+  permissions Permission[]
+  userRoles UserTenantRole[]
+}
+
+model Permission {
+  id String @id @default(uuid())
+  slug String @unique
+  resource String
+  action String
+  description String?
+  roles Role[]
+  @@unique([resource, action])
+}
+
+model UserTenantRole {
+  id String @id @default(uuid())
+  userId String
+  tenantId String
+  roleId String
+  projectId String?
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  role Role @relation(fields:[roleId], references:[id], onDelete:Restrict)
+  project Project? @relation(fields:[projectId], references:[id], onDelete:SetNull)
+  @@unique([userId, tenantId, roleId, projectId])
+  @@index([tenantId, userId])
+}
+
+enum RoleType { SUPER_ADMIN MOA PROJECT_MANAGER ARCHITECT BET CONTROL_OFFICE LAB CONDUCTEUR_TRAVAUX ENTREPRISE_GENERALE SOUS_TRAITANT COMPTABILITE CLIENT OBSERVATEUR }
+
+enum ProjectType { VILLA IMMEUBLE LOTISSEMENT INDUSTRIEL TOURISME RESIDENCE HOTEL BUREAU INFRASTRUCTURE }
+enum ProjectStatus { DRAFT PREPARATION EXECUTION RECEPTION_PROVISOIRE RECEPTION_DEFINITIVE CLOSED SUSPENDED }
+enum DoeStatus { PENDING IN_PROGRESS VALIDATED }
+
+model Project {
+  id String @id @default(uuid())
+  tenantId String
+  name String
+  city String
+  country String @default("Maroc")
+  type ProjectType
+  budgetGlobal Float
+  startDate DateTime
+  plannedEndDate DateTime?
+  actualEndDate DateTime?
+  status ProjectStatus @default(DRAFT)
+  permitRef String?
+  permitDate DateTime?
+  communeRef String?
+  receptionProvDate DateTime?
+  receptionDefDate DateTime?
+  doeStatus DoeStatus @default(PENDING)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  members UserTenantRole[]
+  units ProjectUnit[]
+  lots TradePackage[]
+  tasks Task[]
+  documents Document[]
+  reservations Reservation[]
+  nonConformities NonConformity[]
+  inspections Inspection[]
+  meetings Meeting[]
+  changeRequests ChangeRequest[]
+  budgets Budget[]
+  contracts Contract[]
+  invoices Invoice[]
+  issues Issue[]
+  notifications Notification[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, status])
+}
+
+model ProjectUnit {
+  id String @id @default(uuid())
+  tenantId String
+  projectId String
+  name String
+  budget Float?
+  progress Float @default(0)
+  status UnitStatus @default(PENDING)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  project Project @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  tasks Task[]
+  documents Document[]
+  reservations Reservation[]
+  inspections Inspection[]
+  budgets Budget[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, projectId])
+}
+enum UnitStatus { PENDING IN_PROGRESS RECEPTION_PROVISOIRE RECEPTION_DEFINITIVE DELIVERED }
+
+model Stakeholder {
+  id String @id @default(uuid())
+  tenantId String
+  type EntityType
+  name String
+  roleLabel String
+  ice String?
+  rc String?
+  ifNumber String?
+  email String?
+  phone String?
+  address String?
+  isActive Boolean @default(true)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  contracts Contract[]
+  tradePackages TradePackage[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, type])
+}
+enum EntityType { COMPANY INDIVIDUAL AUTHORITY }
+
+model TradePackage {
+  id String @id @default(uuid())
+  tenantId String
+  projectId String
+  name String
+  contractorId String?
+  budget Float?
+  progress Float @default(0)
+  status LotStatus @default(PLANNED)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  project Project @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  contractor Stakeholder? @relation(fields:[contractorId], references:[id], onDelete:SetNull)
+  tasks Task[]
+  documents Document[]
+  reservations Reservation[]
+  contracts Contract[]
+  budgets Budget[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, projectId])
+}
+enum LotStatus { PLANNED ONGOING COMPLETED SUSPENDED }
+
+model Task {
+  id String @id @default(uuid())
+  tenantId String
+  projectId String
+  unitId String?
+  lotId String?
+  title String
+  startDate DateTime
+  endDate DateTime
+  actualStart DateTime?
+  actualEnd DateTime?
+  progress Float @default(0)
+  status TaskStatus @default(PLANNED)
+  isMilestone Boolean @default(false)
+  criticalPath Boolean @default(false)
+  predecessors String[]
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  project Project @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  unit ProjectUnit? @relation(fields:[unitId], references:[id], onDelete:SetNull)
+  lot TradePackage? @relation(fields:[lotId], references:[id], onDelete:SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, projectId, status])
+}
+enum TaskStatus { PLANNED IN_PROGRESS DONE DELAYED BLOCKED }
+
+model Document {
+  id String @id @default(uuid())
+  tenantId String
+  projectId String?
+  unitId String?
+  lotId String?
+  name String
+  version Int @default(1)
+  type DocType
+  category DocCategory @default(PLAN)
+  status DocStatus @default(DRAFT)
+  s3Key String?
+  size Int @default(0)
+  mimeType String @default("application/octet-stream")
+  authorId String?
+  validatedBy String?
+  validationDate DateTime?
+  signatureProvider String?
+  signatureStatus String?
+  tags String[]
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  project Project? @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  unit ProjectUnit? @relation(fields:[unitId], references:[id], onDelete:Cascade)
+  lot TradePackage? @relation(fields:[lotId], references:[id], onDelete:Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId, projectId, status])
+}
+enum DocType { PLAN PERMIS CONTRAT DEVIS FACTURE PV RAPPORT_LAB RAPPORT_BC ASSURANCE DOE AS_BUILT AUTORISATION }
+enum DocCategory { PLAN CONTRACT FINANCE QUALITY MEETING COMPLIANCE ADMINISTRATION }
+enum DocStatus { DRAFT UNDER_REVIEW VALIDATED REJECTED DEPRECATED }
+
+model Reservation { id String @id @default(uuid()) tenantId String projectId String unitId String lotId String? location String description String priority Priority @default(MEDIUM) status DefectStatus @default(OPEN) createdBy String assignedTo String? deadline DateTime? photos String[] closedAt DateTime? closedBy String? tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) unit ProjectUnit @relation(fields:[unitId], references:[id], onDelete:Cascade) lot TradePackage? @relation(fields:[lotId], references:[id], onDelete:SetNull) createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }
+model NonConformity { id String @id @default(uuid()) tenantId String projectId String description String reference String? status DefectStatus @default(OPEN) assignedTo String? deadline DateTime? tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) createdAt DateTime @default(now()) }
+model Inspection { id String @id @default(uuid()) tenantId String projectId String unitId String inspectorId String type String result Boolean comments String? photos String[] date DateTime @default(now()) tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) unit ProjectUnit @relation(fields:[unitId], references:[id], onDelete:Cascade) }
+enum DefectStatus { OPEN IN_PROGRESS RESOLVED CLOSED REJECTED }
+enum Priority { LOW MEDIUM HIGH CRITICAL }
+
+model Meeting { id String @id @default(uuid()) tenantId String projectId String date DateTime location String? agenda String? status MeetingStatus @default(PLANNED) tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) minutes MeetingMinutes? actions MeetingAction[] createdAt DateTime @default(now()) }
+model MeetingMinutes { id String @id @default(uuid()) meetingId String @unique content Json pdfS3Key String? generatedAt DateTime @default(now()) meeting Meeting @relation(fields:[meetingId], references:[id], onDelete:Cascade) }
+model MeetingAction { id String @id @default(uuid()) meetingId String description String responsible String deadline DateTime? status MeetingActionStatus @default(OPEN) meeting Meeting @relation(fields:[meetingId], references:[id], onDelete:Cascade) }
+enum MeetingStatus { PLANNED ONGOING COMPLETED CANCELLED }
+enum MeetingActionStatus { OPEN IN_PROGRESS DONE OVERDUE }
+
+model Contract { id String @id @default(uuid()) tenantId String projectId String? stakeholderId String lotId String? title String number String @unique startDate DateTime endDate DateTime? amount Float currency String @default("MAD") status ContractStatus @default(SIGNED) guaranteeRetained Float @default(0) tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project? @relation(fields:[projectId], references:[id], onDelete:SetNull) stakeholder Stakeholder @relation(fields:[stakeholderId], references:[id], onDelete:Restrict) lot TradePackage? @relation(fields:[lotId], references:[id], onDelete:SetNull) invoices Invoice[] createdAt DateTime @default(now()) }
+model Invoice { id String @id @default(uuid()) tenantId String contractId String projectId String number String @unique amount Float vat Float total Float status InvoiceStatus @default(PENDING) dueDate DateTime? s3Key String? tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) contract Contract @relation(fields:[contractId], references:[id], onDelete:Restrict) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) payments Payment[] createdAt DateTime @default(now()) }
+model Payment { id String @id @default(uuid()) tenantId String invoiceId String amount Float method String date DateTime @default(now()) reference String? tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) invoice Invoice @relation(fields:[invoiceId], references:[id], onDelete:Restrict) }
+model Budget { id String @id @default(uuid()) tenantId String projectId String lotId String? unitId String? forecast Float committed Float @default(0) actual Float @default(0) tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) lot TradePackage? @relation(fields:[lotId], references:[id], onDelete:Cascade) unit ProjectUnit? @relation(fields:[unitId], references:[id], onDelete:Cascade) @@unique([tenantId, projectId, lotId, unitId]) }
+model ChangeRequest { id String @id @default(uuid()) tenantId String projectId String requestedBy String reason String impactCost Float? impactTime Int? status ChangeStatus @default(PENDING) attachments String[] project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) createdAt DateTime @default(now()) }
+model Issue { id String @id @default(uuid()) projectId String title String description String? status String @default("OPEN") priority Priority @default(MEDIUM) project Project @relation(fields:[projectId], references:[id], onDelete:Cascade) createdAt DateTime @default(now()) }
+enum ContractStatus { DRAFT NEGOTIATION SIGNED AMENDED SUSPENDED TERMINATED }
+enum InvoiceStatus { DRAFT PENDING PARTIAL PAID OVERDUE CANCELLED }
+enum ChangeStatus { PENDING UNDER_REVIEW APPROVED REJECTED IMPLEMENTED }
+
+model Notification { id String @id @default(uuid()) tenantId String userId String projectId String? type String title String message String isRead Boolean @default(false) payload Json? createdAt DateTime @default(now()) tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade) user User @relation(fields:[userId], references:[id], onDelete:Cascade) project Project? @relation(fields:[projectId], references:[id], onDelete:Cascade) @@index([tenantId, userId, isRead]) }
+model UserNotificationPreference { id String @id @default(uuid()) userId String @unique emailEnabled Boolean @default(true) inAppEnabled Boolean @default(true) dailyDigest Boolean @default(false) alertOnDefect Boolean @default(true) alertOnDocument Boolean @default(true) alertOnBudget Boolean @default(true) user User @relation(fields:[userId], references:[id], onDelete:Cascade) }

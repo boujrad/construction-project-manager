@@ -1,0 +1,2 @@
+const cards = ['Projet actif : Construction 5 Villas Marrakech','Unités : Villa A à Villa E','Lots : Gros œuvre, électricité, plomberie, VRD...','Modules : documents, réserves, réunions, budgets'];
+export default function Dashboard(){return <main style={{padding:32}}><h1>Dashboard</h1><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:16}}>{cards.map(c=><div className="card" key={c}>{c}</div>)}</div></main>}

@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: cpm_user
+      POSTGRES_PASSWORD: cpm_pass
+      POSTGRES_DB: cpm_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
